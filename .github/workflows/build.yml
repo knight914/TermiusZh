@@ -69,8 +69,15 @@ jobs:
         run: |
           DEB=$(find packages -name '*.deb' | head -1)
           test -n "$DEB"
-          dpkg-deb -I "$DEB"
-          dpkg-deb -c "$DEB"
+          echo "== deb members =="
+          ar -t "$DEB"
+          rm -rf /tmp/debcheck && mkdir -p /tmp/debcheck && cd /tmp/debcheck
+          ar -x "$OLDPWD/$DEB"
+          echo "== control.tar.gz =="
+          tar -tzf control.tar.gz
+          echo "== data.tar.gz =="
+          tar -tzf data.tar.gz
+          cd "$OLDPWD"
           mkdir -p out
           cp "$DEB" "out/TermiusZh-${{ steps.ver.outputs.version }}-${{ matrix.env }}.deb"
           # 独立 dylib（供 TrollFools 注入 / 无越狱方案使用）
