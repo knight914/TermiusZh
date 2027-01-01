@@ -4,7 +4,7 @@
 
 - Bundle ID：`com.knight914.termiuszh`
 - 注入目标：`com.crystalnix.ServerAuditor`（Termius）
-- 版本：见 `control`（当前 0.0.5）
+- 版本：见 `control`（当前 0.0.6）
 - 支持：rootless / roothide 双环境分别构建（macOS GitHub Actions）
 - 设备实测：iPhone 14 Pro，iOS 16.4.1，RootHide，Termius 8.3.1
 
@@ -48,4 +48,5 @@ make package FINALPACKAGE=1
 - 0.0.2：补齐 iOS 实测词条与 SwiftUI 层 hook 后首个 CI 构建版本；macOS runner 缺 ldid，构建失败（无产物）。
 - 0.0.3：CI 安装 ldid 后编译成功，但校验步骤因 macOS 无 dpkg-deb 失败（无产物）。
 - 0.0.4：编译成功并产出 deb；校验脚本假定 data.tar.gz 而 rootless 包是 data.tar.lzma，校验失败（无产物）。
-- 0.0.5：校验兼容任意 data.tar.* / control.tar.*，CI 产出 rootless/roothide deb 与 universal dylib。
+- 0.0.5：校验修复；rootless deb + universal dylib 成功，roothide job 在 macOS runner 排队 15 分钟被取消。
+- 0.0.6：workflow_dispatch 支持按 env 单独构建，roothide 单独排队构建后与 rootless 配对。
