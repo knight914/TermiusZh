@@ -5,6 +5,10 @@ on:
   push:
     branches: [ main, feat/termiuszh-0.0.2 ]
 
+concurrency:
+  group: termiuszh-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -48,6 +52,9 @@ jobs:
           echo "$THEOS/bin" >> "$GITHUB_PATH"
           git -C "$THEOS" rev-parse HEAD > "theos-${{ matrix.env }}.commit"
           git -C "$THEOS/sdks" rev-parse HEAD > "sdks-${{ matrix.env }}.commit"
+
+      - name: Install ldid
+        run: brew install ldid
 
       - name: Set Debian architecture
         run: |
