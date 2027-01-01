@@ -73,10 +73,12 @@ jobs:
           ar -t "$DEB"
           rm -rf /tmp/debcheck && mkdir -p /tmp/debcheck && cd /tmp/debcheck
           ar -x "$OLDPWD/$DEB"
-          echo "== control.tar.gz =="
-          tar -tzf control.tar.gz
-          echo "== data.tar.gz =="
-          tar -tzf data.tar.gz
+          CTRL=$(ls control.tar.* | head -1)
+          DATA=$(ls data.tar.* | head -1)
+          echo "== $CTRL =="
+          tar -tf "$CTRL"
+          echo "== $DATA =="
+          tar -tf "$DATA"
           cd "$OLDPWD"
           mkdir -p out
           cp "$DEB" "out/TermiusZh-${{ steps.ver.outputs.version }}-${{ matrix.env }}.deb"

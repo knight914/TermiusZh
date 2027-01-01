@@ -1,6 +1,6 @@
 Package: com.knight914.termiuszh
 Name: Termius 汉化
-Version: 0.0.4
+Version: 0.0.5
 Architecture: iphoneos-arm64
 Description: Termius iOS 8.x 简体中文汉化（UIKit + SwiftUI 渲染层，整句匹配，不动终端与输入内容）
 Maintainer: knight914
