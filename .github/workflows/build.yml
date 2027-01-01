@@ -18,22 +18,10 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build ${{ matrix.env }}
+  rootless:
+    name: Build rootless
     runs-on: macos-15
-    if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.env == '' || github.event.inputs.env == matrix.env }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - env: rootless
-            scheme: rootless
-            theos_repo: https://github.com/theos/theos
-            deb_arch: iphoneos-arm64
-          - env: roothide
-            scheme: roothide
-            theos_repo: https://github.com/roothide/theos
-            deb_arch: iphoneos-arm64e
+    if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.env == '' || github.event.inputs.env == 'rootless' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -43,28 +31,28 @@ jobs:
         run: |
           V=$(awk '/^Version:/{print $2}' control)
           echo "version=$V" >> "$GITHUB_OUTPUT"
-          echo "Building TermiusZh $V for ${{ matrix.env }}"
+          echo "Building TermiusZh $V for rootless"
 
-      - name: Setup Theos (${{ matrix.env }})
+      - name: Setup Theos (rootless)
         run: |
           export THEOS="$RUNNER_TEMP/theos"
           rm -rf "$THEOS"
-          git clone --recursive --depth 1 "${{ matrix.theos_repo }}" "$THEOS"
+          git clone --recursive --depth 1 "https://github.com/theos/theos" "$THEOS"
           # Theos SDKs (public theos/sdks repository)
           rm -rf "$THEOS/sdks"
           git clone --depth 1 https://github.com/theos/sdks.git "$THEOS/sdks"
           echo "THEOS=$THEOS" >> "$GITHUB_ENV"
-          echo "THEOS_PACKAGE_SCHEME=${{ matrix.scheme }}" >> "$GITHUB_ENV"
+          echo "THEOS_PACKAGE_SCHEME=rootless" >> "$GITHUB_ENV"
           echo "$THEOS/bin" >> "$GITHUB_PATH"
-          git -C "$THEOS" rev-parse HEAD > "theos-${{ matrix.env }}.commit"
-          git -C "$THEOS/sdks" rev-parse HEAD > "sdks-${{ matrix.env }}.commit"
+          git -C "$THEOS" rev-parse HEAD > "theos-rootless.commit"
+          git -C "$THEOS/sdks" rev-parse HEAD > "sdks-rootless.commit"
 
       - name: Install ldid
         run: brew install ldid
 
       - name: Set Debian architecture
         run: |
-          sed -i '' 's/^Architecture:.*/Architecture: ${{ matrix.deb_arch }}/' control
+          sed -i '' 's/^Architecture:.*/Architecture: iphoneos-arm64/' control
 
       - name: Build package
         run: |
@@ -87,26 +75,106 @@ jobs:
           tar -tf "$DATA"
           cd "$OLDPWD"
           mkdir -p out
-          cp "$DEB" "out/TermiusZh-${{ steps.ver.outputs.version }}-${{ matrix.env }}.deb"
+          cp "$DEB" "out/TermiusZh-${{ steps.ver.outputs.version }}-rootless.deb"
           # 独立 dylib（供 TrollFools 注入 / 无越狱方案使用）
           D64=$(find .theos/obj/arm64 -name 'TermiusZh.dylib' 2>/dev/null | head -1 || true)
           D64E=$(find .theos/obj/arm64e -name 'TermiusZh.dylib' 2>/dev/null | head -1 || true)
           if [ -n "$D64" ] && [ -n "$D64E" ]; then
-            lipo -create "$D64" "$D64E" -output "out/TermiusZh-${{ steps.ver.outputs.version }}-${{ matrix.env }}-universal.dylib"
-            lipo -info "out/TermiusZh-${{ steps.ver.outputs.version }}-${{ matrix.env }}-universal.dylib"
+            lipo -create "$D64" "$D64E" -output "out/TermiusZh-${{ steps.ver.outputs.version }}-rootless-universal.dylib"
+            lipo -info "out/TermiusZh-${{ steps.ver.outputs.version }}-rootless-universal.dylib"
           elif [ -n "$D64E" ]; then
-            cp "$D64E" "out/TermiusZh-${{ steps.ver.outputs.version }}-${{ matrix.env }}.dylib"
+            cp "$D64E" "out/TermiusZh-${{ steps.ver.outputs.version }}-rootless.dylib"
           elif [ -n "$D64" ]; then
-            cp "$D64" "out/TermiusZh-${{ steps.ver.outputs.version }}-${{ matrix.env }}.dylib"
+            cp "$D64" "out/TermiusZh-${{ steps.ver.outputs.version }}-rootless.dylib"
           else
             echo "dylib not found" >&2; exit 1
           fi
-          cp "theos-${{ matrix.env }}.commit" out/ 2>/dev/null || true
-          cp "sdks-${{ matrix.env }}.commit" out/ 2>/dev/null || true
+          cp "theos-rootless.commit" out/ 2>/dev/null || true
+          cp "sdks-rootless.commit" out/ 2>/dev/null || true
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TermiusZh-${{ steps.ver.outputs.version }}-${{ matrix.env }}
+          name: TermiusZh-${{ steps.ver.outputs.version }}-rootless
+          path: out/
+          if-no-files-found: error
+  roothide:
+    name: Build roothide
+    runs-on: macos-15
+    if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.env == '' || github.event.inputs.env == 'roothide' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show version
+        id: ver
+        run: |
+          V=$(awk '/^Version:/{print $2}' control)
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "Building TermiusZh $V for roothide"
+
+      - name: Setup Theos (roothide)
+        run: |
+          export THEOS="$RUNNER_TEMP/theos"
+          rm -rf "$THEOS"
+          git clone --recursive --depth 1 "https://github.com/roothide/theos" "$THEOS"
+          # Theos SDKs (public theos/sdks repository)
+          rm -rf "$THEOS/sdks"
+          git clone --depth 1 https://github.com/theos/sdks.git "$THEOS/sdks"
+          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
+          echo "THEOS_PACKAGE_SCHEME=roothide" >> "$GITHUB_ENV"
+          echo "$THEOS/bin" >> "$GITHUB_PATH"
+          git -C "$THEOS" rev-parse HEAD > "theos-roothide.commit"
+          git -C "$THEOS/sdks" rev-parse HEAD > "sdks-roothide.commit"
+
+      - name: Install ldid
+        run: brew install ldid
+
+      - name: Set Debian architecture
+        run: |
+          sed -i '' 's/^Architecture:.*/Architecture: iphoneos-arm64e/' control
+
+      - name: Build package
+        run: |
+          make clean package FINALPACKAGE=1
+          ls -la packages/
+
+      - name: Verify package and collect dylib
+        run: |
+          DEB=$(find packages -name '*.deb' | head -1)
+          test -n "$DEB"
+          echo "== deb members =="
+          ar -t "$DEB"
+          rm -rf /tmp/debcheck && mkdir -p /tmp/debcheck && cd /tmp/debcheck
+          ar -x "$OLDPWD/$DEB"
+          CTRL=$(ls control.tar.* | head -1)
+          DATA=$(ls data.tar.* | head -1)
+          echo "== $CTRL =="
+          tar -tf "$CTRL"
+          echo "== $DATA =="
+          tar -tf "$DATA"
+          cd "$OLDPWD"
+          mkdir -p out
+          cp "$DEB" "out/TermiusZh-${{ steps.ver.outputs.version }}-roothide.deb"
+          # 独立 dylib（供 TrollFools 注入 / 无越狱方案使用）
+          D64=$(find .theos/obj/arm64 -name 'TermiusZh.dylib' 2>/dev/null | head -1 || true)
+          D64E=$(find .theos/obj/arm64e -name 'TermiusZh.dylib' 2>/dev/null | head -1 || true)
+          if [ -n "$D64" ] && [ -n "$D64E" ]; then
+            lipo -create "$D64" "$D64E" -output "out/TermiusZh-${{ steps.ver.outputs.version }}-roothide-universal.dylib"
+            lipo -info "out/TermiusZh-${{ steps.ver.outputs.version }}-roothide-universal.dylib"
+          elif [ -n "$D64E" ]; then
+            cp "$D64E" "out/TermiusZh-${{ steps.ver.outputs.version }}-roothide.dylib"
+          elif [ -n "$D64" ]; then
+            cp "$D64" "out/TermiusZh-${{ steps.ver.outputs.version }}-roothide.dylib"
+          else
+            echo "dylib not found" >&2; exit 1
+          fi
+          cp "theos-roothide.commit" out/ 2>/dev/null || true
+          cp "sdks-roothide.commit" out/ 2>/dev/null || true
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TermiusZh-${{ steps.ver.outputs.version }}-roothide
           path: out/
           if-no-files-found: error
