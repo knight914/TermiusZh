@@ -3,7 +3,7 @@ name: Build TermiusZh
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, feat/termiuszh-0.0.2 ]
 
 concurrency:
   group: termiuszh-${{ github.ref }}
