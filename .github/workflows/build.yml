@@ -1,0 +1,94 @@
+name: Build TermiusZh
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+concurrency:
+  group: termiuszh-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.env }}
+    runs-on: macos-14
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - env: rootless
+            scheme: rootless
+            theos_repo: https://github.com/theos/theos
+            deb_arch: iphoneos-arm64
+          - env: roothide
+            scheme: roothide
+            theos_repo: https://github.com/roothide/theos
+            deb_arch: iphoneos-arm64e
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show version
+        id: ver
+        run: |
+          V=$(awk '/^Version:/{print $2}' control)
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "Building TermiusZh $V for ${{ matrix.env }}"
+
+      - name: Setup Theos (${{ matrix.env }})
+        run: |
+          export THEOS="$RUNNER_TEMP/theos"
+          rm -rf "$THEOS"
+          git clone --recursive --depth 1 "${{ matrix.theos_repo }}" "$THEOS"
+          # Theos SDKs (public theos/sdks repository)
+          rm -rf "$THEOS/sdks"
+          git clone --depth 1 https://github.com/theos/sdks.git "$THEOS/sdks"
+          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
+          echo "THEOS_PACKAGE_SCHEME=${{ matrix.scheme }}" >> "$GITHUB_ENV"
+          echo "$THEOS/bin" >> "$GITHUB_PATH"
+          git -C "$THEOS" rev-parse HEAD > "theos-${{ matrix.env }}.commit"
+          git -C "$THEOS/sdks" rev-parse HEAD > "sdks-${{ matrix.env }}.commit"
+
+      - name: Set Debian architecture
+        run: |
+          sed -i '' 's/^Architecture:.*/Architecture: ${{ matrix.deb_arch }}/' control
+
+      - name: Build package
+        run: |
+          make clean package FINALPACKAGE=1
+          ls -la packages/
+
+      - name: Verify package and collect dylib
+        run: |
+          DEB=$(find packages -name '*.deb' | head -1)
+          test -n "$DEB"
+          dpkg-deb -I "$DEB"
+          dpkg-deb -c "$DEB"
+          mkdir -p out
+          cp "$DEB" "out/TermiusZh-${{ steps.ver.outputs.version }}-${{ matrix.env }}.deb"
+          # 独立 dylib（供 TrollFools 注入 / 无越狱方案使用）
+          D64=$(find .theos/obj/arm64 -name 'TermiusZh.dylib' 2>/dev/null | head -1 || true)
+          D64E=$(find .theos/obj/arm64e -name 'TermiusZh.dylib' 2>/dev/null | head -1 || true)
+          if [ -n "$D64" ] && [ -n "$D64E" ]; then
+            lipo -create "$D64" "$D64E" -output "out/TermiusZh-${{ steps.ver.outputs.version }}-${{ matrix.env }}-universal.dylib"
+            lipo -info "out/TermiusZh-${{ steps.ver.outputs.version }}-${{ matrix.env }}-universal.dylib"
+          elif [ -n "$D64E" ]; then
+            cp "$D64E" "out/TermiusZh-${{ steps.ver.outputs.version }}-${{ matrix.env }}.dylib"
+          elif [ -n "$D64" ]; then
+            cp "$D64" "out/TermiusZh-${{ steps.ver.outputs.version }}-${{ matrix.env }}.dylib"
+          else
+            echo "dylib not found" >&2; exit 1
+          fi
+          cp "theos-${{ matrix.env }}.commit" out/ 2>/dev/null || true
+          cp "sdks-${{ matrix.env }}.commit" out/ 2>/dev/null || true
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TermiusZh-${{ steps.ver.outputs.version }}-${{ matrix.env }}
+          path: out/
+          if-no-files-found: error
