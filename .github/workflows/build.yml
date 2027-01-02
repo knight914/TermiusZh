@@ -75,7 +75,7 @@ jobs:
           tar -tf "$DATA"
           cd "$OLDPWD"
           mkdir -p out
-          cp "$DEB" "out/TermiusZh-${{ steps.ver.outputs.version }}-rootless.deb"
+          cp "$DEB" "out/TermiusZh-${{ steps.ver.outputs.version }}-rootless-arm64.deb"
           # 独立 dylib（供 TrollFools 注入 / 无越狱方案使用）
           # 必须用 Theos 合并并 ldid 签名后的 .theos/obj/TermiusZh.dylib；
           # 早期版本从 arm64/arm64e 中间产物 lipo，会丢失 LC_CODE_SIGNATURE，TrollFools 注入报红叉。
@@ -83,6 +83,8 @@ jobs:
           if [ -z "$SIGNED" ]; then echo "signed dylib not found" >&2; exit 1; fi
           cp "$SIGNED" "out/TermiusZh-${{ steps.ver.outputs.version }}-rootless-universal.dylib"
           lipo -info "out/TermiusZh-${{ steps.ver.outputs.version }}-rootless-universal.dylib"
+          lipo -thin arm64 "$SIGNED" -output "out/TermiusZh-${{ steps.ver.outputs.version }}-rootless-arm64.dylib"
+          lipo -thin arm64e "$SIGNED" -output "out/TermiusZh-${{ steps.ver.outputs.version }}-rootless-arm64e.dylib"
           cp "theos-rootless.commit" out/ 2>/dev/null || true
           cp "sdks-rootless.commit" out/ 2>/dev/null || true
 
@@ -149,13 +151,15 @@ jobs:
           tar -tf "$DATA"
           cd "$OLDPWD"
           mkdir -p out
-          cp "$DEB" "out/TermiusZh-${{ steps.ver.outputs.version }}-roothide.deb"
+          cp "$DEB" "out/TermiusZh-${{ steps.ver.outputs.version }}-roothide-arm64e.deb"
           # 独立 dylib（供 TrollFools 注入 / 无越狱方案使用）
           # 必须用 Theos 合并并 ldid 签名后的 .theos/obj/TermiusZh.dylib
           SIGNED=$(find .theos/obj -maxdepth 1 -name 'TermiusZh.dylib' | head -1)
           if [ -z "$SIGNED" ]; then echo "signed dylib not found" >&2; exit 1; fi
           cp "$SIGNED" "out/TermiusZh-${{ steps.ver.outputs.version }}-roothide-universal.dylib"
           lipo -info "out/TermiusZh-${{ steps.ver.outputs.version }}-roothide-universal.dylib"
+          lipo -thin arm64 "$SIGNED" -output "out/TermiusZh-${{ steps.ver.outputs.version }}-roothide-arm64.dylib"
+          lipo -thin arm64e "$SIGNED" -output "out/TermiusZh-${{ steps.ver.outputs.version }}-roothide-arm64e.dylib"
           cp "theos-roothide.commit" out/ 2>/dev/null || true
           cp "sdks-roothide.commit" out/ 2>/dev/null || true
 
