@@ -77,18 +77,12 @@ jobs:
           mkdir -p out
           cp "$DEB" "out/TermiusZh-${{ steps.ver.outputs.version }}-rootless.deb"
           # 独立 dylib（供 TrollFools 注入 / 无越狱方案使用）
-          D64=$(find .theos/obj/arm64 -name 'TermiusZh.dylib' 2>/dev/null | head -1 || true)
-          D64E=$(find .theos/obj/arm64e -name 'TermiusZh.dylib' 2>/dev/null | head -1 || true)
-          if [ -n "$D64" ] && [ -n "$D64E" ]; then
-            lipo -create "$D64" "$D64E" -output "out/TermiusZh-${{ steps.ver.outputs.version }}-rootless-universal.dylib"
-            lipo -info "out/TermiusZh-${{ steps.ver.outputs.version }}-rootless-universal.dylib"
-          elif [ -n "$D64E" ]; then
-            cp "$D64E" "out/TermiusZh-${{ steps.ver.outputs.version }}-rootless.dylib"
-          elif [ -n "$D64" ]; then
-            cp "$D64" "out/TermiusZh-${{ steps.ver.outputs.version }}-rootless.dylib"
-          else
-            echo "dylib not found" >&2; exit 1
-          fi
+          # 必须用 Theos 合并并 ldid 签名后的 .theos/obj/TermiusZh.dylib；
+          # 早期版本从 arm64/arm64e 中间产物 lipo，会丢失 LC_CODE_SIGNATURE，TrollFools 注入报红叉。
+          SIGNED=$(find .theos/obj -maxdepth 1 -name 'TermiusZh.dylib' | head -1)
+          if [ -z "$SIGNED" ]; then echo "signed dylib not found" >&2; exit 1; fi
+          cp "$SIGNED" "out/TermiusZh-${{ steps.ver.outputs.version }}-rootless-universal.dylib"
+          lipo -info "out/TermiusZh-${{ steps.ver.outputs.version }}-roothide-universal.dylib"
           cp "theos-rootless.commit" out/ 2>/dev/null || true
           cp "sdks-rootless.commit" out/ 2>/dev/null || true
 
