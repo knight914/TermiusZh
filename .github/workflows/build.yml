@@ -82,7 +82,7 @@ jobs:
           SIGNED=$(find .theos/obj -maxdepth 1 -name 'TermiusZh.dylib' | head -1)
           if [ -z "$SIGNED" ]; then echo "signed dylib not found" >&2; exit 1; fi
           cp "$SIGNED" "out/TermiusZh-${{ steps.ver.outputs.version }}-rootless-universal.dylib"
-          lipo -info "out/TermiusZh-${{ steps.ver.outputs.version }}-roothide-universal.dylib"
+          lipo -info "out/TermiusZh-${{ steps.ver.outputs.version }}-rootless-universal.dylib"
           cp "theos-rootless.commit" out/ 2>/dev/null || true
           cp "sdks-rootless.commit" out/ 2>/dev/null || true
 
@@ -151,18 +151,11 @@ jobs:
           mkdir -p out
           cp "$DEB" "out/TermiusZh-${{ steps.ver.outputs.version }}-roothide.deb"
           # 独立 dylib（供 TrollFools 注入 / 无越狱方案使用）
-          D64=$(find .theos/obj/arm64 -name 'TermiusZh.dylib' 2>/dev/null | head -1 || true)
-          D64E=$(find .theos/obj/arm64e -name 'TermiusZh.dylib' 2>/dev/null | head -1 || true)
-          if [ -n "$D64" ] && [ -n "$D64E" ]; then
-            lipo -create "$D64" "$D64E" -output "out/TermiusZh-${{ steps.ver.outputs.version }}-roothide-universal.dylib"
-            lipo -info "out/TermiusZh-${{ steps.ver.outputs.version }}-roothide-universal.dylib"
-          elif [ -n "$D64E" ]; then
-            cp "$D64E" "out/TermiusZh-${{ steps.ver.outputs.version }}-roothide.dylib"
-          elif [ -n "$D64" ]; then
-            cp "$D64" "out/TermiusZh-${{ steps.ver.outputs.version }}-roothide.dylib"
-          else
-            echo "dylib not found" >&2; exit 1
-          fi
+          # 必须用 Theos 合并并 ldid 签名后的 .theos/obj/TermiusZh.dylib
+          SIGNED=$(find .theos/obj -maxdepth 1 -name 'TermiusZh.dylib' | head -1)
+          if [ -z "$SIGNED" ]; then echo "signed dylib not found" >&2; exit 1; fi
+          cp "$SIGNED" "out/TermiusZh-${{ steps.ver.outputs.version }}-roothide-universal.dylib"
+          lipo -info "out/TermiusZh-${{ steps.ver.outputs.version }}-roothide-universal.dylib"
           cp "theos-roothide.commit" out/ 2>/dev/null || true
           cp "sdks-roothide.commit" out/ 2>/dev/null || true
 
